@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Love in the Stars - 3D Version</title>
+    <style>
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: black;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        #ui {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 10;
+            color: white;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px 15px;
+            border-radius: 10px;
+            font-size: 16px;
+        }
+
+        #ui button {
+            background: #ff66a3;
+            border: none;
+            color: white;
+            padding: 8px 12px;
+            font-size: 14px;
+            margin-left: 10px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        #webgl-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="ui">
+        Love in the Stars
+        <button onclick="toggleMusic()">🔊 Music</button>
+    </div>
+    <div id="webgl-container"></div>
+    <audio id="bg-music" src="2j5y9-85xvu.mp3" autoplay loop></audio>
+
+    <script type="module">
+        import * as THREE from './jsm/three.module.js';
+        import { OrbitControls } from './jsm/controls/OrbitControls.js';
+
+        function toggleMusic() {
+            const music = document.getElementById('bg-music');
+            music.paused ? music.play() : music.pause();
+        }
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setClearColor(0x000000, 1);
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.getElementById('webgl-container').appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+
+        const particles = 3000;
+        const geometry = new THREE.BufferGeometry();
+        const positions = new Float32Array(particles * 3);
+        const targetPositions = new Float32Array(particles * 3);
+        const colors = new Float32Array(particles * 3);
+
+        const pointMaterial = new THREE.PointsMaterial({ size: 1.2, vertexColors: true });
+        const pointCloud = new THREE.Points(geometry, pointMaterial);
+        scene.add(pointCloud);
+
+        const shapeFunctions = [
+            heartShape,
+            () => textShape('LJM ❤ HYF'),
+            () => textShape('2023.10.27')
+        ];
+
+        let shapeIndex = 0;
+
+        function heartShape() {
+            const points = [];
+            for (let i = 0; i < particles; i++) {
+                const t = Math.random() * Math.PI * 2;
+                const s = Math.random() * Math.PI;
+                const r = 1 - Math.sin(s);
+                const x = r * Math.sin(s) * Math.cos(t) * 1.5;
+                const y = r * Math.sin(s) * Math.sin(t) * 1.5;
+                const z = r * Math.cos(s) * 1.5;
+                points.push(new THREE.Vector3(x * 10, y * 10, z * 10));
+            }
+            return points;
+        }
+
+        function textShape(text) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = 'white';
+            ctx.font = '64px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(text, 256, 80);
+            const data = ctx.getImageData(0, 0, 512, 128).data;
+            const points = [];
+            for (let y = 0; y < 128; y += 2) {
+                for (let x = 0; x < 512; x += 2) {
+                    const i = (y * 512 + x) * 4;
+                    if (data[i + 3] > 128) {
+                        points.push(new THREE.Vector3((x - 256) * 0.5, (64 - y) * 0.5, 0));
+                    }
+                }
+            }
+            return points;
+        }
+
+        function setTargetShape(points) {
+            for (let i = 0; i < particles; i++) {
+                const p = points[i % points.length];
+                targetPositions[i * 3] = p.x;
+                targetPositions[i * 3 + 1] = p.y;
+                targetPositions[i * 3 + 2] = p.z;
+            }
+        }
+
+        function initParticles() {
+            const shape = shapeFunctions[0]();
+            for (let i = 0; i < particles; i++) {
+                const p = shape[i % shape.length];
+                positions[i * 3] = Math.random() * 200 - 100;
+                positions[i * 3 + 1] = Math.random() * 200 - 100;
+                positions[i * 3 + 2] = Math.random() * 200 - 100;
+                targetPositions[i * 3] = p.x;
+                targetPositions[i * 3 + 1] = p.y;
+                targetPositions[i * 3 + 2] = p.z;
+                const color = new THREE.Color("#ff66cc");
+                colors[i * 3] = color.r;
+                colors[i * 3 + 1] = color.g;
+                colors[i * 3 + 2] = color.b;
+            }
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            geometry.computeBoundingSphere();
+        }
+
+        function animateParticles() {
+            const pos = geometry.attributes.position.array;
+            for (let i = 0; i < particles * 3; i++) {
+                pos[i] += (targetPositions[i] - pos[i]) * 0.05;
+            }
+            geometry.attributes.position.needsUpdate = true;
+        }
+
+        function cycleShapes() {
+            shapeIndex = (shapeIndex + 1) % shapeFunctions.length;
+            const shape = shapeFunctions[shapeIndex]();
+            setTargetShape(shape);
+        }
+
+        initParticles();
+        setInterval(cycleShapes, 6000);
+
+        const starGeometry = new THREE.BufferGeometry();
+        const starCount = 1000;
+        const starPos = [];
+        for (let i = 0; i < starCount; i++) {
+            const x = (Math.random() - 0.5) * 1000;
+            const y = (Math.random() - 0.5) * 1000;
+            const z = (Math.random() - 0.5) * 1000;
+            starPos.push(x, y, z);
+        }
+        starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+        const starMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.7 });
+        const starField = new THREE.Points(starGeometry, starMaterial);
+        scene.add(starField);
+
+        camera.position.z = 60;
+
+        function animate() {
+            requestAnimationFrame(animate);
+            animateParticles();
+            pointCloud.rotation.y += 0.002;
+            starField.rotation.y += 0.0005;
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Love in the Stars</title>
+    <style>
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: black;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        canvas {
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        #starfield {
+            z-index: 0;
+        }
+
+        #music-btn {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 3;
+            background: rgba(0, 0, 0, 0.6);
+            color: white;
+            padding: 8px 12px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+    </style>
+</head>
+
+<body>
+    <canvas id="starfield"></canvas>
+    <canvas id="canvas"></canvas>
+    <audio id="bg-music" src="2j5y9-85xvu.mp3" autoplay loop></audio>
+
+    <!-- 新增音乐控制按钮 -->
+    <button id="music-btn" onclick="toggleMusic()">🎵 Music</button>
+
+    <script>
+        // 播放/暂停音乐功能
+        function toggleMusic() {
+            const music = document.getElementById('bg-music');
+            const btn = document.getElementById('music-btn');
+            if (music.paused) {
+                music.play();
+                btn.textContent = '🔊 Music';
+            } else {
+                music.pause();
+                btn.textContent = '🔈 Music';
+            }
+        }
+
+        // 星空背景效果
+        const starCanvas = document.getElementById('starfield');
+        const starCtx = starCanvas.getContext('2d');
+        let stars = [], starWidth, starHeight;
+
+        function initStars() {
+            starWidth = window.innerWidth;
+            starHeight = window.innerHeight;
+            starCanvas.width = starWidth;
+            starCanvas.height = starHeight;
+            stars = [];
+            for (let i = 0; i < 200; i++) {
+                stars.push({
+                    x: Math.random() * starWidth,
+                    y: Math.random() * starHeight,
+                    r: Math.random() * 1.5 + 0.5,
+                    dx: (Math.random() - 0.5) * 0.2,
+                    dy: (Math.random() - 0.5) * 0.2
+                });
+            }
+        }
+
+        function updateStars() {
+            starCtx.clearRect(0, 0, starWidth, starHeight);
+            for (const s of stars) {
+                s.x += s.dx;
+                s.y += s.dy;
+                if (s.x < 0 || s.x > starWidth) s.dx *= -1;
+                if (s.y < 0 || s.y > starHeight) s.dy *= -1;
+                starCtx.beginPath();
+                starCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                starCtx.fillStyle = 'white';
+                starCtx.fill();
+            }
+            requestAnimationFrame(updateStars);
+        }
+
+        window.addEventListener('resize', initStars);
+        initStars();
+        updateStars();
+    </script>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        const particles = [];
+        const particleCount = 2000;
+        let shapePhase = 0;
+        const shapes = ['heart', 'couple', 'initials', 'date'];
+
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class Particle {
+            constructor(x, y) {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.tx = x;
+                this.ty = y;
+                this.vx = 0;
+                this.vy = 0;
+                this.size = 1.5 + Math.random() * 1.5;
+                this.color = `hsl(${Math.random() * 360}, 100%, 70%)`;
+            }
+            update() {
+                const dx = this.tx - this.x;
+                const dy = this.ty - this.y;
+                this.vx += dx * 0.01;
+                this.vy += dy * 0.01;
+                this.vx *= 0.85;
+                this.vy *= 0.85;
+                this.x += this.vx;
+                this.y += this.vy;
+            }
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function createShape(type) {
+            const points = [];
+            const resolution = 0.15;
+            if (type === 'heart') {
+                for (let t = 0; t < Math.PI * 2; t += resolution) {
+                    const x = 16 * Math.pow(Math.sin(t), 3);
+                    const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+                    points.push({
+                        x: width / 2 + x * 20,
+                        y: height / 2 - y * 20
+                    });
+                }
+            } else if (type === 'couple') {
+                const text = '🤝';
+                points.push(...getTextPixels(text));
+            } else if (type === 'initials') {
+                const text = 'LJM ❤ HYF';
+                points.push(...getTextPixels(text));
+            } else if (type === 'date') {
+                const text = '2023.10.27';
+                points.push(...getTextPixels(text));
+            }
+            return points;
+        }
+
+        function getTextPixels(text) {
+            const tempCanvas = document.createElement('canvas');
+            const tempCtx = tempCanvas.getContext('2d');
+            tempCanvas.width = width;
+            tempCanvas.height = height;
+            tempCtx.clearRect(0, 0, width, height);
+            tempCtx.font = `bold ${Math.floor(width / 10)}px sans-serif`;
+            tempCtx.textAlign = 'center';
+            tempCtx.fillStyle = 'white';
+            tempCtx.fillText(text, width / 2, height / 2);
+            const pixels = tempCtx.getImageData(0, 0, width, height).data;
+            const points = [];
+            for (let y = 0; y < height; y += 6) {
+                for (let x = 0; x < width; x += 6) {
+                    const i = (y * width + x) * 4;
+                    if (pixels[i + 3] > 128) {
+                        points.push({ x, y });
+                    }
+                }
+            }
+            return points;
+        }
+
+        function updateTargetPositions(shapeType) {
+            const shape = createShape(shapeType);
+            for (let i = 0; i < particles.length; i++) {
+                const p = particles[i];
+                const target = shape[i % shape.length];
+                p.tx = target.x;
+                p.ty = target.y;
+            }
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+            for (const p of particles) {
+                p.update();
+                p.draw();
+            }
+            requestAnimationFrame(animate);
+        }
+
+        function cycleShapes() {
+            updateTargetPositions(shapes[shapePhase]);
+            shapePhase = (shapePhase + 1) % shapes.length;
+            setTimeout(cycleShapes, 5000);
+        }
+
+        for (let i = 0; i < particleCount; i++) {
+            particles.push(new Particle(width / 2, height / 2));
+        }
+
+        updateTargetPositions('heart');
+        animate();
+        cycleShapes();
+    </script>
+</body>
+
+</html>
