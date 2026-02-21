@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>时光记忆 - 我们的故事</title>
+
+  <!-- Font Awesome 图标库 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <style>
+    :root {
+      --fg: #fff;
+      --bg: #000;
+      --panel: rgba(0, 0, 0, .55);
+      --accent: #ff6ad5;
+      --timeline-color: #ff6ad5;
+      --cover-bg: rgba(255, 106, 213, .10);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
+
+    html,
+    body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial;
+      overflow-x: hidden
+    }
+
+    canvas {
+      position: fixed;
+      inset: 0;
+      display: block;
+      pointer-events: none
+    }
+
+    #starfield {
+      z-index: 0
+    }
+
+    #heart3d {
+      z-index: 2;
+      opacity: 1;
+      transition: opacity 1.2s ease
+    }
+
+    .timeline-container {
+      position: relative;
+      min-height: 100vh;
+      z-index: 3;
+      padding-top: 100vh
+    }
+
+    .timeline {
+      position: relative;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 20px
+    }
+
+    .timeline-line {
+      position: absolute;
+      left: 50px;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: linear-gradient(to bottom, var(--timeline-color), transparent);
+      transform: translateX(-50%)
+    }
+
+    .timeline-item {
+      position: relative;
+      margin: 100px 0;
+      padding-left: 100px;
+      opacity: 0;
+      transform: translateY(50px);
+      transition: all .8s ease
+    }
+
+    .timeline-item.visible {
+      opacity: 1;
+      transform: translateY(0)
+    }
+
+    .timeline-dot {
+      position: absolute;
+      left: 46px;
+      top: 0;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--timeline-color);
+      border: 2px solid var(--bg);
+      box-shadow: 0 0 0 4px var(--timeline-color)
+    }
+
+    .cover {
+      background: var(--cover-bg);
+      border-radius: 20px;
+      padding: 30px;
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 106, 213, .3);
+      position: relative;
+      overflow: hidden
+    }
+
+    .cover::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--timeline-color), transparent)
+    }
+
+    .cover-image-link {
+      display: block;
+      text-decoration: none;
+      cursor: pointer;
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .cover-image-link:hover {
+      transform: scale(1.02);
+    }
+
+    .cover-image-link:hover .cover-image {
+      box-shadow: 0 0 30px rgba(255, 106, 213, 0.5);
+    }
+
+    .cover-image {
+      width: 100%;
+      height: 500px;
+      border-radius: 15px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.05);
+      background-size: cover;
+      background-position: center;
+      transition: box-shadow 0.3s ease;
+    }
+
+    .image-placeholder {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, rgba(255, 106, 213, 0.1), rgba(199, 116, 232, 0.1));
+      color: var(--timeline-color);
+      opacity: 1;
+      transition: opacity 0.3s ease;
+      z-index: 1;
+    }
+
+    .image-placeholder i {
+      font-size: 48px;
+      margin-bottom: 10px;
+      opacity: 0.7;
+    }
+
+    .image-placeholder span {
+      font-size: 16px;
+      opacity: 0.8;
+    }
+
+    .cover-image span {
+      background: rgba(0, 0, 0, 0.6);
+      padding: 10px 20px;
+      border-radius: 20px;
+      font-size: 24px;
+      font-weight: 600;
+      color: white;
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .cover-date {
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: var(--timeline-color)
+    }
+
+    .cover-title {
+      font-size: 18px;
+      opacity: .92;
+      margin-bottom: 10px
+    }
+
+    .cover-description {
+      font-size: 14px;
+      opacity: .72;
+      line-height: 1.6
+    }
+
+    .intro-section {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100vh;
+      z-index: 4;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .intro-text {
+      text-align: center;
+      margin-bottom: 40px;
+      opacity: 0;
+      transform: translateY(30px);
+      transition: all 1s ease
+    }
+
+    .intro-text.visible {
+      opacity: 1;
+      transform: translateY(0)
+    }
+
+    .intro-title {
+      font-size: 48px;
+      font-weight: 800;
+      margin-bottom: 10px;
+      background: linear-gradient(45deg, #ff6ad5, #c774e8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: .5px;
+    }
+
+    .intro-subtitle {
+      font-size: 18px;
+      opacity: .85
+    }
+
+    .scroll-indicator {
+      position: absolute;
+      bottom: 40px;
+      left: 50%;
+      transform: translateX(-50%);
+      animation: bounce 2s infinite;
+      pointer-events: auto;
+      cursor: pointer;
+      font-size: 32px;
+      color: var(--timeline-color);
+    }
+
+    @keyframes bounce {
+
+      0%,
+      20%,
+      50%,
+      80%,
+      100% {
+        transform: translateX(-50%) translateY(0)
+      }
+
+      40% {
+        transform: translateX(-50%) translateY(-10px)
+      }
+
+      60% {
+        transform: translateX(-50%) translateY(-5px)
+      }
+    }
+
+    .controls {
+      position: fixed;
+      top: 90px;
+      right: 20px;
+      z-index: 10;
+      display: flex;
+      gap: 10px
+    }
+
+    .control-btn {
+      background: var(--panel);
+      border: 1px solid rgba(255, 255, 255, .15);
+      color: var(--fg);
+      padding: 10px 15px;
+      border-radius: 10px;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      transition: all .25s ease;
+    }
+
+    .control-btn:hover {
+      border-color: var(--timeline-color);
+      transform: translateY(-2px)
+    }
+
+    @media(max-width:768px) {
+      .timeline {
+        padding: 0 15px
+      }
+
+      .timeline-item {
+        padding-left: 70px;
+        margin: 60px 0
+      }
+
+      .timeline-line {
+        left: 35px
+      }
+
+      .timeline-dot {
+        left: 31px
+      }
+
+      .intro-title {
+        font-size: 36px
+      }
+
+      .cover {
+        padding: 20px
+      }
+
+      .cover-image {
+        height: 300px
+      }
+
+      .image-placeholder i {
+        font-size: 36px;
+      }
+
+      .image-placeholder span {
+        font-size: 14px;
+      }
+
+      header {
+        padding: 15px 20px
+      }
+
+      nav {
+        gap: 10px
+      }
+
+      .nav-items {
+        font-size: 12px;
+        padding: 6px 10px;
+      }
+
+      .controls {
+        top: 70px;
+        right: 10px;
+      }
+
+      .control-btn {
+        padding: 8px 12px;
+        font-size: 12px;
+      }
+    }
+
+    /* 导航栏样式 */
+    header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 1000;
+      padding: 20px 40px;
+      background: linear-gradient(to bottom, rgba(0, 0, 0, 0.9), transparent);
+      backdrop-filter: blur(10px);
+    }
+
+    nav {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 30px;
+    }
+
+    .nav-items {
+      color: var(--fg);
+      text-decoration: none;
+      font-size: 16px;
+      padding: 10px 20px;
+      border-radius: 25px;
+      transition: all 0.3s ease;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .nav-items:hover {
+      background: var(--timeline-color);
+      transform: translateY(-2px);
+      box-shadow: 0 5px 20px rgba(255, 106, 213, 0.4);
+    }
+
+    .nav-items.active {
+      background: var(--timeline-color);
+    }
+  </style>
+</head>
+
+<body>
+  <!-- 导航栏 -->
+  <header>
+    <nav>
+      <a class="nav-items active" onclick="scrollTo({top: 0, behavior: 'smooth'})">
+        <i class="fa-solid fa-heart"></i> 首页
+      </a>
+      <a class="nav-items" onclick="scrollTo({top: innerHeight, behavior: 'smooth'})">
+        <i class="fa-solid fa-calendar-days"></i> 时光轴
+      </a>
+      <a class="nav-items" href="calendar.html">
+        <i class="fa-solid fa-clock"></i> 日历
+      </a>
+    </nav>
+  </header>
+
+  <canvas id="starfield"></canvas>
+  <canvas id="heart3d"></canvas>
+
+  <div class="intro-section" id="intro">
+    <div class="intro-text" id="introText">
+      <h1 class="intro-title">我们的时光</h1>
+      <p class="intro-subtitle" id="introSub">2023.09 - 2026.01 の美好回忆</p>
+    </div>
+    <div class="scroll-indicator" id="scrollHint" title="向下滚动">
+      <i class="fa-solid fa-chevron-down"></i>
+    </div>
+  </div>
+
+  <div class="timeline-container">
+    <div class="timeline">
+      <div class="timeline-line"></div>
+      <div id="timeline-items"></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="control-btn" id="toggleParticles">
+      <i class="fa-solid fa-pause"></i> pause
+    </button>
+    <button class="control-btn" id="replay">
+      <i class="fa-solid fa-rotate-right"></i> replay
+    </button>
+  </div>
+
+  <script>
+    (() => {
+      // ======================
+      // 0) 配置区（你最常改这里）
+      // ======================
+      const START = "2023-09";
+      const END = "2026-01";
+
+      // 每个月的标题：如果你不写满，会自动 fallback
+      const TITLE_MAP = {
+        "2023.09": "初识的九月", "2023.10": "金秋的十月", "2023.11": "温暖的十一月", "2023.12": "浪漫的十二月",
+        "2024.01": "新年伊始", "2024.02": "情人节之约", "2024.03": "春暖花开", "2024.04": "四月天", "2024.05": "五月恋歌", "2024.06": "夏日时光",
+        "2024.07": "盛夏七月", "2024.08": "八月未央", "2024.09": "秋意渐浓", "2024.10": "十月金秋", "2024.11": "感恩十一月", "2024.12": "圣诞快乐",
+        "2025.01": "新年快乐", "2025.02": "情人节", "2025.03": "春日恋曲", "2025.04": "四月芳菲", "2025.05": "五月花开", "2025.06": "夏日炎炎",
+        "2025.07": "七月流火", "2025.08": "八月盛夏", "2025.09": "秋高气爽", "2025.10": "十月金秋", "2025.11": "感恩有你", "2025.12": "圣诞快乐",
+        "2026.01": "新年新希望"
+      };
+
+      // ✅ 图片：你只要把对应月份的 URL 放进来就行（不放就显示占位）
+      // 例：COVER_IMAGE["2024.02"] = "https://xxx/your_photo.jpg";
+      const COVER_IMAGE = {
+        "2023.09": "imges/2023-09.jpg",  // 2023年9月的封面图片
+        "2023.10": "imges/2023-10.jpg",  // 2023年10月的封面图片
+        "2023.11": "imges/2023-11.jpg",  // 2023年11月的封面图片
+        "2023.12": "imges/2023-12.jpg",  // 2023年12月的封面图片
+        "2024.01": "imges/2024-01.jpg",  // 2024年1月的封面图片
+        "2024.02": "imges/2024-02.jpg",  // 2024年2月的封面图片
+        "2024.03": "imges/2024-03.jpg",  // 2024年3月的封面图片
+        "2024.04": "imges/2024-04.jpg",  // 2024年4月的封面图片
+        "2024.05": "imges/2024-05.jpg",  // 2024年5月的封面图片
+        "2024.06": "imges/2024-06.jpg",  // 2024年6月的封面图片
+        "2024.07": "imges/2024-07.jpg",  // 2024年7月的封面图片
+        "2024.08": "imges/2024-08.jpg",  // 2024年8月的封面图片
+        "2024.09": "imges/2024-09.jpg",  // 2024年9月的封面图片
+        "2024.10": "imges/2024-10.jpg",  // 2024年10月的封面图片
+        "2024.11": "imges/2024-11.jpg",  // 2024年11月的封面图片
+        "2024.12": "imges/2024-12.jpg",  // 2024年12月的封面图片
+        "2025.01": "imges/2025-01.jpg",  // 2025年1月的封面图片
+        "2025.02": "imges/2025-02.jpg",  // 2025年2月的封面图片
+        "2025.03": "imges/2025-03.jpg",  // 2025年3月的封面图片
+        "2025.04": "imges/2025-04.jpg",  // 2025年4月的封面图片
+        "2025.05": "imges/2025-05.jpg",  // 2025年5月的封面图片
+        "2025.06": "imges/2025-06.jpg",  // 2025年6月的封面图片
+        "2025.07": "imges/2025-07.jpg",  // 2025年7月的封面图片
+        "2025.08": "imges/2025-08.jpg",  // 2025年8月的封面图片
+        "2025.09": "imges/2025-09.jpg",  // 2025年9月的封面图片
+        "2025.10": "imges/2025-10.jpg",  // 2025年10月的封面图片
+        "2025.11": "imges/2025-11.jpg",  // 2025年11月的封面图片
+        "2025.12": "imges/2025-12.jpg",  // 2025年12月的封面图片
+        "2026.01": "imges/2026-01.jpg",  // 2026年1月的封面图片
+        "2026.02": "imges/2026-02.jpg",  // 2026年2月的封面图片
+        "2026.03": "imges/2026-03.jpg",  // 2026年3月的封面图片
+        "2026.04": "imges/2026-04.jpg",  // 2026年4月的封面图片
+
+        // 继续添加其他月份...
+      };
+
+
+      // 粒子数量：性能与画质的平衡（PC 可 1200~2200，手机建议 700~1200）
+      const HEART_PARTICLES = (matchMedia("(max-width: 768px)").matches ? 900 : 1600);
+
+      // 开场节奏（毫秒）
+      const INTRO_FORM_MS = 900;      // 进入后多久开始“稳定成型”
+      const INTRO_HOLD_MS = 2600;     // 成型后停留多久
+      const INTRO_EXPLODE_MS = 1400;  // 爆炸散开持续多久
+      const FADE_TO_TIMELINE_MS = 800;// 粒子淡出到时间轴
+
+      // ======================
+      // 1) 工具：生成月份列表
+      // ======================
+      function pad2(n) { return String(n).padStart(2, "0") }
+      function genMonths(startYM, endYM) {
+        const [sy, sm] = startYM.split("-").map(Number);
+        const [ey, em] = endYM.split("-").map(Number);
+        const out = [];
+        let y = sy, m = sm;
+        while (y < ey || (y === ey && m <= em)) {
+          out.push(`${y}.${pad2(m)}`);
+          m++;
+          if (m === 13) { m = 1; y++ }
+        }
+        return out;
+      }
+      const MONTHS = genMonths(START, END);
+
+      // ======================
+      // 2) 星空背景（轻量 2D）
+      // ======================
+      const DPR = Math.min(2, devicePixelRatio || 1);
+      const starC = document.getElementById("starfield");
+      const starX = starC.getContext("2d");
+
+      let W = 0, H = 0;
+      let stars = [];
+      function initStars() {
+        stars = [];
+        const n = Math.floor((W * H) / 35000); // 自适应密度
+        for (let i = 0; i < n; i++) {
+          stars.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            r: Math.random() * 1.3 + 0.3,
+            a: Math.random() * 0.8 + 0.2,
+            tw: Math.random() * 0.8 + 0.2
+          });
+        }
+      }
+      function drawStars(t) {
+        starX.clearRect(0, 0, W, H);
+        starX.fillStyle = "#000";
+        starX.fillRect(0, 0, W, H);
+        // 稀薄星点
+        for (const s of stars) {
+          const tw = 0.6 + 0.4 * Math.sin(t * 0.001 * s.tw);
+          starX.globalAlpha = s.a * tw;
+          starX.beginPath();
+          starX.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          starX.fillStyle = "#fff";
+          starX.fill();
+        }
+        starX.globalAlpha = 1;
+      }
+
+      // ======================
+      // 3) 粒子爱心（稳定轮廓 + 3D 景深 + 爆炸）
+      // ======================
+      const heartCanvas = document.getElementById("heart3d");
+      const ctx = heartCanvas.getContext("2d");
+
+      const State = { FORM: "FORM", HOLD: "HOLD", EXPLODE: "EXPLODE", DONE: "DONE" };
+      let state = State.FORM;
+      let stateT0 = performance.now();
+
+      const mouse = { x: 0, y: 0, down: false };
+      window.addEventListener("mousemove", e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+      window.addEventListener("mousedown", () => mouse.down = true);
+      window.addEventListener("mouseup", () => mouse.down = false);
+
+      // 爱心参数方程（经典）
+      function heartXY(t) {
+        const x = 16 * Math.pow(Math.sin(t), 3);
+        const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+        return { x, y };
+      }
+
+      // 生成“目标点”：让粒子稳定落在爱心轮廓/内部
+      function sampleHeartTargets(n) {
+        const targets = [];
+        // 1) 轮廓点
+        const outlineN = Math.floor(n * 0.55);
+        for (let i = 0; i < outlineN; i++) {
+          const t = (i / outlineN) * Math.PI * 2;
+          const p = heartXY(t);
+          targets.push({
+            // 放大比例后再居中
+            ox: p.x,
+            oy: p.y,
+            z: (Math.sin(t * 2) * 0.6 + (Math.random() - 0.5) * 0.2) // 轻微起伏
+          });
+        }
+        // 2) 内部点（随机向中心收缩）
+        for (let i = outlineN; i < n; i++) {
+          const t = Math.random() * Math.PI * 2;
+          const p = heartXY(t);
+          const shrink = Math.pow(Math.random(), 0.55); // 更偏向内部
+          targets.push({
+            ox: p.x * shrink,
+            oy: p.y * shrink,
+            z: (Math.random() * 2 - 1) * 0.6
+          });
+        }
+        return targets;
+      }
+
+      class Particle {
+        constructor(target) {
+          // 初始随机散布
+          this.x = Math.random() * W;
+          this.y = Math.random() * H;
+          this.z = (Math.random() * 2 - 1) * 200;
+
+          this.vx = 0; this.vy = 0; this.vz = 0;
+
+          this.tx = 0; this.ty = 0; this.tz = 0;
+          this.setTarget(target);
+
+          // 外观
+          this.base = Math.random() * 1.6 + 0.6;
+          this.hue = 320 + Math.random() * 50; // 粉紫
+          this.alpha = 0.25 + Math.random() * 0.55;
+        }
+        setTarget(target) {
+          this._targetRaw = target; // ox/oy 是爱心坐标
+        }
+        updateTarget(centerX, centerY, scale, rotY) {
+          // 把爱心坐标映射到屏幕
+          const x = this._targetRaw.ox * scale;
+          const y = -this._targetRaw.oy * scale;
+          const z = this._targetRaw.z * 220;
+
+          // 3D 绕Y轴旋转
+          const cos = Math.cos(rotY), sin = Math.sin(rotY);
+          const rx = x * cos + z * sin;
+          const rz = -x * sin + z * cos;
+
+          this.tx = centerX + rx;
+          this.ty = centerY + y;
+          this.tz = rz;
+        }
+        step(dt, pullK, damping) {
+          // 鼠标吸引/扰动（按住更明显）
+          let mx = 0, my = 0;
+          if (mouse.down) {
+            const dx = mouse.x - this.x;
+            const dy = mouse.y - this.y;
+            const d2 = dx * dx + dy * dy;
+            const f = 1200 / (d2 + 1200);
+            mx = dx * f;
+            my = dy * f;
+          }
+
+          // 弹簧回拉到 target（形成稳定轮廓）
+          const dx = this.tx - this.x;
+          const dy = this.ty - this.y;
+          const dz = this.tz - this.z;
+
+          this.vx += (dx * pullK + mx) * dt;
+          this.vy += (dy * pullK + my) * dt;
+          this.vz += (dz * pullK) * dt;
+
+          this.vx *= damping;
+          this.vy *= damping;
+          this.vz *= damping;
+
+          this.x += this.vx;
+          this.y += this.vy;
+          this.z += this.vz;
+        }
+        explode() {
+          // 给一个随机速度，散开
+          this.vx += (Math.random() - 0.5) * 28;
+          this.vy += (Math.random() - 0.5) * 28;
+          this.vz += (Math.random() - 0.5) * 18;
+        }
+        draw() {
+          // 简单透视：z 越大越近
+          const depth = (this.z + 260) / 520; // 0~1
+          const scale = 0.55 + depth * 1.55;
+          const r = this.base * scale;
+
+          // 发光
+          ctx.globalAlpha = this.alpha * (0.25 + depth * 0.75);
+          ctx.shadowBlur = 14 * scale;
+          ctx.shadowColor = `hsla(${this.hue},100%,70%,0.85)`;
+          ctx.fillStyle = `hsla(${this.hue},100%,${62 + depth * 18}%,1)`;
+
+          ctx.beginPath();
+          ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 核心亮点
+          ctx.shadowBlur = 0;
+          ctx.globalAlpha *= 0.55;
+          ctx.fillStyle = `hsla(${this.hue},40%,92%,1)`;
+          ctx.beginPath();
+          ctx.arc(this.x, this.y, r * 0.35, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      let particles = [];
+      let targets = [];
+      let paused = false;
+
+      function initHeart() {
+        targets = sampleHeartTargets(HEART_PARTICLES);
+        particles = targets.map(t => new Particle(t));
+        // 重置状态
+        state = State.FORM;
+        stateT0 = performance.now();
+        heartCanvas.style.opacity = "1";
+        document.getElementById("intro").style.opacity = "1";
+      }
+
+      // ======================
+      // 4) 时间轴（响应式 + IntersectionObserver + 图片懒加载）
+      // ======================
+      function initTimeline() {
+        const container = document.getElementById("timeline-items");
+        container.innerHTML = "";
+
+        for (const month of MONTHS) {
+          const title = TITLE_MAP[month] || `${month} 的回忆`;
+          const img = COVER_IMAGE[month]; // 可选
+          const item = document.createElement("div");
+          item.className = "timeline-item";
+
+          // 使用 COVER_IMAGE 对象中的图片路径
+          const imagePath = COVER_IMAGE[month] || `imges/${month.split('.')[0]}-${month.split('.')[1].padStart(2, '0')}.jpg`;
+          const [year, monthNum] = month.split('.');
+          const calendarUrl = `calendar.html?year=${year}&month=${monthNum}`;
+
+          item.innerHTML = `
+        <div class="timeline-dot"></div>
+        <div class="cover">
+          <a href="${calendarUrl}" class="cover-image-link">
+            <div class="cover-image" data-month="${month}" data-src="${imagePath}">
+              <div class="image-placeholder">
+                <i class="fa-solid fa-image"></i>
+                <span>加载中...</span>
+              </div>
+              <span style="background: rgba(0,0,0,0.5); padding: 10px 20px; border-radius: 20px;">${month}</span>
+            </div>
+          </a>
+          <div class="cover-date">${month}</div>
+          <div class="cover-title">${title}</div>
+          <div class="cover-description">这是我们 ${month} 的美好回忆。每一次相遇、每一次奔跑，都被时间温柔收藏。</div>
+        </div>
+      `;
+          container.appendChild(item);
+        }
+
+        // 图片懒加载观察器
+        const imageObserver = new IntersectionObserver((entries) => {
+          entries.forEach(entry => {
+            if (entry.isIntersecting) {
+              const coverImage = entry.target.querySelector('.cover-image');
+              if (coverImage && coverImage.dataset.src) {
+                loadImage(coverImage);
+                imageObserver.unobserve(entry.target);
+              }
+            }
+          });
+        }, { threshold: 0.1 });
+
+        // 滚动动画观察器
+        const animationObserver = new IntersectionObserver((entries) => {
+          for (const e of entries) {
+            if (e.isIntersecting) e.target.classList.add("visible");
+          }
+        }, { threshold: 0.15 });
+
+        document.querySelectorAll(".timeline-item").forEach(el => {
+          imageObserver.observe(el);
+          animationObserver.observe(el);
+        });
+      }
+
+      // 图片加载函数
+      function loadImage(coverImage) {
+        const imageUrl = coverImage.dataset.src;
+        const placeholder = coverImage.querySelector('.image-placeholder');
+
+        // 显示加载动画
+        placeholder.style.opacity = '1';
+
+        const img = new Image();
+        img.onload = function () {
+          // 图片加载完成，设置背景图片
+          coverImage.style.backgroundImage = `url('${imageUrl}')`;
+          coverImage.style.backgroundSize = 'cover';
+          coverImage.style.backgroundPosition = 'center';
+
+          // 淡出占位符
+          setTimeout(() => {
+            placeholder.style.opacity = '0';
+            setTimeout(() => {
+              placeholder.style.display = 'none';
+            }, 300);
+          }, 200);
+        };
+
+        img.onerror = function () {
+          // 图片加载失败
+          placeholder.innerHTML = '<i class="fa-solid fa-image"></i><span>图片加载失败</span>';
+          placeholder.style.color = '#ff6b6b';
+        };
+
+        img.src = imageUrl;
+      }
+
+      // ======================
+      // 5) Resize & 主循环
+      // ======================
+      function resize() {
+        W = Math.floor(innerWidth);
+        H = Math.floor(innerHeight);
+
+        for (const c of [starC, heartCanvas]) {
+          c.width = Math.floor(W * DPR);
+          c.height = Math.floor(H * DPR);
+          c.style.width = W + "px";
+          c.style.height = H + "px";
+        }
+        starX.setTransform(DPR, 0, 0, DPR, 0, 0);
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+        initStars();
+        // 粒子目标需要重新居中后再继续
+      }
+
+      let last = performance.now();
+      function loop(now) {
+        const dtMs = Math.min(40, now - last);
+        last = now;
+
+        drawStars(now);
+
+        if (!paused) {
+          ctx.clearRect(0, 0, W, H);
+
+          // 动画参数
+          const centerX = W / 2;
+          const centerY = H / 2;
+          const t = (now - stateT0);
+
+          // 爱心跳动 + 慢旋转
+          const pulse = 0.95 + 0.05 * Math.sin(now * 0.003);
+          const rotY = now * 0.0009;
+
+          // scale 取决于屏幕尺寸
+          const baseScale = Math.min(W, H) * 0.018; // 自动适配
+          const scale = baseScale * pulse;
+
+          // 状态机：FORM -> HOLD -> EXPLODE -> DONE
+          if (state === State.FORM && t > INTRO_FORM_MS) {
+            state = State.HOLD;
+            stateT0 = now;
+          } else if (state === State.HOLD && t > INTRO_HOLD_MS) {
+            state = State.EXPLODE;
+            stateT0 = now;
+            // 爆炸：给所有粒子一次速度脉冲
+            for (const p of particles) p.explode();
+          } else if (state === State.EXPLODE) {
+            // 在爆炸末尾淡出 canvas + intro
+            const p = Math.min(1, t / INTRO_EXPLODE_MS);
+            heartCanvas.style.opacity = String(1 - 0.85 * p);
+            document.getElementById("intro").style.opacity = String(1 - p);
+
+            if (t > INTRO_EXPLODE_MS + FADE_TO_TIMELINE_MS) {
+              state = State.DONE;
+              heartCanvas.style.opacity = "0";
+              document.getElementById("intro").style.opacity = "0";
+            }
+          }
+
+          // 物理参数：FORM/HOLD 强回拉，EXPLODE 弱回拉（几乎不回）
+          let pullK = 0.00055;   // dtMs 单位
+          let damping = 0.965;
+          if (state === State.EXPLODE) {
+            pullK = 0.00006;
+            damping = 0.985;
+          }
+
+          // 更新 target + step
+          const dt = dtMs; // 用 ms 的线性尺度（简单）
+          for (const p of particles) {
+            p.updateTarget(centerX, centerY, scale, rotY);
+            p.step(dt, pullK, damping);
+          }
+
+          // 按 z 排序（让近处粒子盖住远处）
+          particles.sort((a, b) => b.z - a.z);
+
+          // 绘制
+          for (const p of particles) p.draw();
+        }
+
+        requestAnimationFrame(loop);
+      }
+
+      // ======================
+      // 6) UI 交互
+      // ======================
+      document.getElementById("toggleParticles").addEventListener("click", () => {
+        paused = !paused;
+        document.getElementById("toggleParticles").innerHTML = paused
+          ? '<i class="fa-solid fa-play"></i> 启动粒子'
+          : '<i class="fa-solid fa-pause"></i> 暂停粒子';
+      });
+
+      document.getElementById("replay").addEventListener("click", () => {
+        // 回到顶部 + 重播开场
+        scrollTo({ top: 0, behavior: "smooth" });
+        // 重新初始化粒子
+        initHeart();
+        // 重新显示 intro 文案
+        document.getElementById("intro").style.opacity = "1";
+        heartCanvas.style.opacity = "1";
+        // 让 introText 重新进场
+        const introText = document.getElementById("introText");
+        introText.classList.remove("visible");
+        setTimeout(() => introText.classList.add("visible"), 120);
+      });
+
+      document.getElementById("scrollHint").addEventListener("click", () => {
+        scrollTo({ top: innerHeight, behavior: "smooth" });
+      });
+
+      // ======================
+      // 7) 启动
+      // ======================
+      window.addEventListener("resize", resize);
+
+      resize();
+      initTimeline();
+      initHeart();
+
+      // intro 文案淡入
+      setTimeout(() => document.getElementById("introText").classList.add("visible"), 240);
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+
+</html>
